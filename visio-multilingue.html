@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Visio Multilingue — Zéro serveur</title>
+<style>
+  :root {
+    --bg: #0f1117; --card: #171a23; --accent: #5b8cff; --accent-hover: #4373ff;
+    --text: #f2f3f7; --muted: #8b8fa3; --danger: #ff5b5b; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh; }
+  .hidden { display: none !important; }
+  .screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+
+  .card { background: var(--card); padding: 36px; border-radius: var(--radius); width: 420px; max-width: 92vw;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4); }
+  .card h1 { margin: 0 0 4px; font-size: 22px; }
+  .card .subtitle { color: var(--muted); margin: 0 0 22px; font-size: 13px; }
+  .card label { display: block; font-size: 11px; color: var(--muted); margin: 12px 0 6px;
+    text-transform: uppercase; letter-spacing: 0.05em; }
+  .card input, .card select { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid #2a2e3d;
+    background: #10131c; color: var(--text); font-size: 14px; outline: none; }
+  .card input:focus, .card select:focus { border-color: var(--accent); }
+  .lang-row { display: flex; gap: 12px; }
+  .lang-row > div { flex: 1; }
+
+  .btn { width: 100%; padding: 13px; border: none; border-radius: 10px; background: var(--accent); color: white;
+    font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 16px; transition: background .15s; }
+  .btn:hover { background: var(--accent-hover); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.secondary { background: #232636; }
+  .btn.secondary:hover { background: #2b2f42; }
+
+  .divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; margin: 22px 0; }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: #2a2e3d; }
+
+  .code-box { background: #10131c; border: 1px dashed #3a3d4d; border-radius: 10px; padding: 16px; margin-top: 16px; text-align: center; }
+  .code-box .code { font-size: 26px; font-weight: 700; letter-spacing: 3px; color: var(--accent); margin: 6px 0; }
+  .code-box p { margin: 0; font-size: 12px; color: var(--muted); }
+  .copy-row { display: flex; gap: 8px; margin-top: 10px; }
+  .copy-row button { flex: 1; padding: 10px; border: none; border-radius: 8px; background: #232636; color: var(--text); cursor: pointer; font-size: 13px; }
+  .copy-row button:hover { background: #2b2f42; }
+
+  .error-msg { color: var(--danger); font-size: 13px; margin-top: 12px; min-height: 14px; }
+  .warn-msg { color: #ffcf5b; font-size: 12px; margin-top: 12px; background: #2a2410; padding: 10px; border-radius: 8px; }
+  .status-line { font-size: 12px; color: var(--muted); margin-top: 14px; text-align: center; }
+
+  /* ---- Écran d'appel ---- */
+  #callScreen.screen { display: flex; flex-direction: column; padding: 0; }
+  .call-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 22px; background: var(--card); font-size: 13px; }
+  .status-badge { background: #232636; padding: 4px 12px; border-radius: 20px; font-size: 12px; color: var(--muted); }
+  .status-badge.connected { color: #6bffa0; }
+
+  .video-grid { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px;
+    padding: 16px; align-content: start; }
+  .video-tile { position: relative; background: #000; border-radius: var(--radius); overflow: hidden; aspect-ratio: 16/9; }
+  .video-tile video { width: 100%; height: 100%; object-fit: cover; }
+  .video-tile .label { position: absolute; bottom: 8px; left: 10px; background: rgba(0,0,0,.55); padding: 3px 10px; border-radius: 20px; font-size: 12px; }
+  .video-tile .caption { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(transparent, rgba(0,0,0,.75));
+    padding: 30px 14px 10px; font-size: 14px; text-align: center; min-height: 20px; }
+
+  .type-fallback { display: flex; gap: 8px; padding: 0 16px 12px; }
+  .type-fallback input { flex: 1; padding: 12px 14px; border-radius: 10px; border: 1px solid #2a2e3d;
+    background: #10131c; color: var(--text); font-size: 14px; outline: none; }
+  .type-fallback input:focus { border-color: var(--accent); }
+  .type-fallback button { width: 46px; border: none; border-radius: 10px; background: var(--accent); color: white;
+    font-size: 16px; cursor: pointer; }
+  .type-fallback button:hover { background: var(--accent-hover); }
+
+  .controls { display: flex; justify-content: center; gap: 14px; padding: 18px; background: var(--card); }
+  .control-btn { width: 52px; height: 52px; border-radius: 50%; border: none; background: #232636; color: white;
+    font-size: 20px; cursor: pointer; transition: transform .1s, background .15s; }
+  .control-btn:hover { transform: translateY(-2px); }
+  .control-btn.active { background: var(--accent); }
+  .control-btn.off { background: #3a3d4d; opacity: .5; }
+  .control-btn.danger { background: var(--danger); }
+</style>
+</head>
+<body>
+
+  <!-- ============== ÉCRAN D'ACCUEIL / CONFIGURATION ============== -->
+  <section id="setupScreen" class="screen">
+    <div class="card">
+      <h1>🌍 Visio Multilingue</h1>
+      <p class="subtitle">Aucun serveur, aucun compte. Ouvert dans Chrome ou Edge.</p>
+
+      <label>Votre nom</label>
+      <input id="displayName" type="text" placeholder="Ex : Camille" />
+
+      <div class="lang-row">
+        <div>
+          <label>Vous parlez</label>
+          <select id="sourceLang">
+            <option value="fr">Français</option>
+            <option value="en">Anglais</option>
+            <option value="es">Espagnol</option>
+            <option value="de">Allemand</option>
+            <option value="it">Italien</option>
+            <option value="pt">Portugais</option>
+            <option value="ru">Russe</option>
+            <option value="ja">Japonais</option>
+            <option value="zh">Chinois</option>
+            <option value="ar">Arabe</option>
+            <option value="ko">Coréen</option>
+          </select>
+        </div>
+        <div>
+          <label>Vous entendez</label>
+          <select id="targetLang">
+            <option value="en">Anglais</option>
+            <option value="fr">Français</option>
+            <option value="es">Espagnol</option>
+            <option value="de">Allemand</option>
+            <option value="it">Italien</option>
+            <option value="pt">Portugais</option>
+            <option value="ru">Russe</option>
+            <option value="ja">Japonais</option>
+            <option value="zh">Chinois</option>
+            <option value="ar">Arabe</option>
+            <option value="ko">Coréen</option>
+          </select>
+        </div>
+      </div>
+
+      <button id="createCallBtn" class="btn">📹 Créer un appel</button>
+
+      <div id="codeBox" class="code-box hidden">
+        <p>Votre code d'appel — envoyez-le à l'autre personne</p>
+        <div class="code" id="roomCodeDisplay"></div>
+        <div class="copy-row">
+          <button id="copyCodeBtn">📋 Copier le code</button>
+        </div>
+        <p class="status-line" id="hostStatus">En attente que l'autre personne rejoigne…</p>
+      </div>
+
+      <div class="divider"><span>ou</span></div>
+
+      <label>Code d'appel reçu</label>
+      <input id="joinCodeInput" type="text" placeholder="Ex : abc-defg-hij" />
+      <button id="joinCallBtn" class="btn secondary">Rejoindre l'appel</button>
+
+      <p id="setupError" class="error-msg"></p>
+      <p id="browserWarning" class="warn-msg hidden">
+        ⚠️ Ce navigateur ne supporte pas la reconnaissance vocale automatique.
+        L'appel vidéo fonctionnera normalement, et une zone de saisie texte apparaîtra
+        pendant l'appel pour envoyer des messages traduits à la place du micro.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============== ÉCRAN D'APPEL ============== -->
+  <section id="callScreen" class="screen hidden">
+    <header class="call-header">
+      <span>🌍 Visio Multilingue</span>
+      <span id="connStatus" class="status-badge">Connexion…</span>
+    </header>
+
+    <div class="video-grid">
+      <div class="video-tile">
+        <video id="localVideo" autoplay muted playsinline></video>
+        <div class="label" id="localLabel">Vous</div>
+      </div>
+      <div class="video-tile">
+        <video id="remoteVideo" autoplay playsinline></video>
+        <div class="label" id="remoteLabel">En attente…</div>
+        <div class="caption" id="remoteCaption"></div>
+      </div>
+    </div>
+
+    <div id="typeFallback" class="type-fallback hidden">
+      <input id="typeInput" type="text" placeholder="Écrire un message (traduit et envoyé automatiquement)…" />
+      <button id="typeSendBtn">➤</button>
+    </div>
+
+    <footer class="controls">
+      <button id="toggleMic" class="control-btn active" title="Micro">🎤</button>
+      <button id="toggleCam" class="control-btn active" title="Caméra">📷</button>
+      <button id="toggleTranslation" class="control-btn active" title="Traduction">🌐</button>
+      <button id="leaveBtn" class="control-btn danger" title="Quitter">📞</button>
+    </footer>
+  </section>
+
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script>
+  // ============================================================== //
+  // Configuration & état
+  // ============================================================== //
+  const BCP47 = {
+    fr: 'fr-FR', en: 'en-US', es: 'es-ES', de: 'de-DE', it: 'it-IT',
+    pt: 'pt-PT', ru: 'ru-RU', ja: 'ja-JP', zh: 'zh-CN', ar: 'ar-SA', ko: 'ko-KR',
+  };
+
+  let peer = null;
+  let mediaCall = null;
+  let dataConn = null;
+  let localStream = null;
+  let recognition = null;
+  let recognitionActive = false;
+
+  let myName = '';
+  let mySourceLang = 'fr';   // langue que JE parle
+  let myTargetLang = 'en';   // langue dans laquelle JE veux entendre l'autre
+  let peerTargetLang = null; // langue dans laquelle L'AUTRE veut m'entendre (reçue à la connexion)
+  let peerName = '';
+
+  let micEnabled = true;
+  let camEnabled = true;
+  let translationEnabled = true;
+
+  // ============================================================== //
+  // Éléments DOM
+  // ============================================================== //
+  const el = (id) => document.getElementById(id);
+  const setupScreen = el('setupScreen');
+  const callScreen = el('callScreen');
+  const setupError = el('setupError');
+  const browserWarning = el('browserWarning');
+
+  const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognitionAPI) browserWarning.classList.remove('hidden');
+
+  // Cache des voix disponibles pour la synthèse vocale : sur Chrome, getVoices()
+  // renvoie souvent un tableau vide tant que le navigateur n'a pas fini de charger
+  // la liste en arrière-plan. On écoute donc l'événement 'voiceschanged'.
+  let cachedVoices = [];
+  function refreshVoices() { cachedVoices = window.speechSynthesis ? window.speechSynthesis.getVoices() : []; }
+  if (window.speechSynthesis) {
+    refreshVoices();
+    window.speechSynthesis.onvoiceschanged = refreshVoices;
+  }
+
+  // ============================================================== //
+  // Messages d'erreur PeerJS compréhensibles
+  // ============================================================== //
+  function peerErrorMessage(err) {
+    const map = {
+      'peer-unavailable': "Aucun appel actif avec ce code. Vérifiez qu'il est correct et que l'autre personne a bien cliqué sur \"Créer un appel\".",
+      'network': 'Problème de connexion réseau. Vérifiez votre connexion internet.',
+      'disconnected': 'Connexion au service perdue. Rechargez la page et réessayez.',
+      'browser-incompatible': "Ce navigateur n'est pas compatible avec les appels vidéo en pair-à-pair.",
+      'not-open-yet': 'Connexion pas encore prête, réessayez dans un instant.',
+    };
+    return map[err.type] || `Erreur de connexion (${err.type}). Réessayez.`;
+  }
+
+  // ============================================================== //
+  // Génération / extraction de code d'appel
+  // ============================================================== //
+  function generateCallCode() {
+    const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
+    const part = (len) => Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    return `${part(3)}-${part(4)}-${part(3)}`;
+  }
+
+  // ============================================================== //
+  // Messages d'erreur caméra/micro compréhensibles
+  // ============================================================== //
+  function mediaErrorMessage(err) {
+    const map = {
+      NotAllowedError: "Accès caméra/micro refusé. Assurez-vous d'avoir ouvert ce fichier directement dans Chrome ou Edge (pas dans un aperçu intégré à une autre application), puis autorisez la caméra et le micro quand le navigateur le demande.",
+      NotFoundError: 'Aucune caméra ou aucun micro détecté sur cet appareil.',
+      NotReadableError: "La caméra ou le micro semble déjà utilisé par une autre application. Fermez les autres apps qui pourraient l'utiliser puis réessayez.",
+      OverconstrainedError: 'Aucune caméra ne correspond aux réglages demandés. Réessayez avec un autre appareil.',
+      SecurityError: 'Contexte non sécurisé : ouvrez ce fichier directement dans un navigateur (Chrome/Edge), pas dans un aperçu intégré.',
+    };
+    return map[err.name] || err.message || "Impossible d'accéder à la caméra/micro.";
+  }
+
+  // ============================================================== //
+  // Récupération du micro/caméra (nécessaire avant de créer OU rejoindre)
+  // ============================================================== //
+  async function getLocalStream() {
+    if (localStream) return localStream;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error("Ce navigateur (ou cet aperçu) ne permet pas l'accès caméra/micro. Ouvrez ce fichier directement dans Chrome ou Edge.");
+    }
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+      });
+    } catch (err) {
+      throw new Error(mediaErrorMessage(err));
+    }
+    el('localVideo').srcObject = localStream;
+    return localStream;
+  }
+
+  // ============================================================== //
+  // Créer un appel (hôte)
+  // ============================================================== //
+  el('createCallBtn').addEventListener('click', async () => {
+    setupError.textContent = '';
+    readSetupFields();
+    el('createCallBtn').disabled = true;
+    try {
+      await getLocalStream();
+      startHostPeer(0);
+    } catch (err) {
+      console.error(err);
+      setupError.textContent = err.message || "Impossible d'accéder à la caméra/micro.";
+      el('createCallBtn').disabled = false;
+    }
+  });
+
+  function startHostPeer(attempt) {
+    const code = generateCallCode();
+    if (peer) peer.destroy();
+    peer = new Peer(code, { debug: 1 });
+
+    peer.on('open', () => {
+      el('roomCodeDisplay').textContent = code;
+      el('codeBox').classList.remove('hidden');
+      el('hostStatus').textContent = "En attente que l'autre personne rejoigne…";
+    });
+
+    peer.on('connection', (conn) => {
+      dataConn = conn;
+      setupDataConnection();
+    });
+
+    peer.on('call', (call) => {
+      mediaCall = call;
+      call.answer(localStream);
+      setupMediaCallEvents();
+      enterCallScreen();
+    });
+
+    peer.on('error', (err) => {
+      console.error(err);
+      // Collision de code très improbable : on retente automatiquement une fois avec un nouveau code.
+      if (err.type === 'unavailable-id' && attempt < 3) {
+        startHostPeer(attempt + 1);
+        return;
+      }
+      el('codeBox').classList.add('hidden');
+      setupError.textContent = peerErrorMessage(err);
+      el('createCallBtn').disabled = false;
+    });
+  }
+
+  el('copyCodeBtn').addEventListener('click', async () => {
+    const code = el('roomCodeDisplay').textContent;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(code);
+      copied = true;
+    } catch (_) {
+      // Repli pour les contextes où l'API Clipboard est indisponible (ex: fichier local, aperçu restreint)
+      const tempInput = document.createElement('input');
+      tempInput.value = code;
+      tempInput.style.position = 'fixed';
+      tempInput.style.opacity = '0';
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try { copied = document.execCommand('copy'); } catch (_) { copied = false; }
+      document.body.removeChild(tempInput);
+    }
+    el('copyCodeBtn').textContent = copied ? '✅ Copié !' : '⚠️ Copie impossible — notez le code';
+    setTimeout(() => (el('copyCodeBtn').textContent = '📋 Copier le code'), 2500);
+  });
+
+  // ============================================================== //
+  // Rejoindre un appel (invité)
+  // ============================================================== //
+  el('joinCallBtn').addEventListener('click', async () => {
+    setupError.textContent = '';
+    readSetupFields();
+    const code = el('joinCodeInput').value.trim().toLowerCase();
+    if (!code) { setupError.textContent = "Merci d'indiquer un code d'appel."; return; }
+
+    el('joinCallBtn').disabled = true;
+    try {
+      await getLocalStream();
+      peer = new Peer({ debug: 1 });
+
+      peer.on('open', () => {
+        dataConn = peer.connect(code);
+        setupDataConnection();
+
+        mediaCall = peer.call(code, localStream);
+        setupMediaCallEvents();
+        enterCallScreen();
+      });
+
+      peer.on('error', (err) => {
+        console.error(err);
+        setupError.textContent = peerErrorMessage(err);
+        el('joinCallBtn').disabled = false;
+      });
+    } catch (err) {
+      console.error(err);
+      setupError.textContent = err.message || "Impossible d'accéder à la caméra/micro.";
+      el('joinCallBtn').disabled = false;
+    }
+  });
+
+  function readSetupFields() {
+    myName = el('displayName').value.trim() || `Invité-${Math.floor(Math.random() * 1000)}`;
+    mySourceLang = el('sourceLang').value;
+    myTargetLang = el('targetLang').value;
+  }
+
+  // ============================================================== //
+  // Connexion de données (échange langue + sous-titres traduits)
+  // ============================================================== //
+  function setupDataConnection() {
+    dataConn.on('open', () => {
+      dataConn.send({ type: 'hello', name: myName, targetLang: myTargetLang });
+    });
+    dataConn.on('data', (msg) => handleDataMessage(msg));
+    dataConn.on('close', () => {
+      el('connStatus').textContent = 'Interlocuteur déconnecté';
+      el('connStatus').classList.remove('connected');
+    });
+  }
+
+  function handleDataMessage(msg) {
+    if (msg.type === 'hello') {
+      peerName = msg.name;
+      peerTargetLang = msg.targetLang; // la langue dans laquelle JE dois traduire pour lui/elle
+      el('remoteLabel').textContent = peerName;
+      el('connStatus').textContent = 'Connecté';
+      el('connStatus').classList.add('connected');
+      startRecognition();
+    } else if (msg.type === 'speech') {
+      el('remoteCaption').textContent = msg.text;
+      if (translationEnabled) speakText(msg.text, myTargetLang);
+    }
+  }
+
+  // ============================================================== //
+  // Appel média (audio/vidéo)
+  // ============================================================== //
+  function setupMediaCallEvents() {
+    mediaCall.on('stream', (remoteStream) => {
+      const remoteVideo = el('remoteVideo');
+      remoteVideo.srcObject = remoteStream;
+      // On baisse le volume de l'audio original : on privilégie la voix traduite.
+      remoteVideo.volume = translationEnabled ? 0.05 : 1;
+    });
+    mediaCall.on('close', () => {
+      el('connStatus').textContent = 'Appel terminé';
+      el('connStatus').classList.remove('connected');
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    });
+    mediaCall.on('error', (err) => console.error('Erreur média:', err));
+  }
+
+  function enterCallScreen() {
+    setupScreen.classList.add('hidden');
+    callScreen.classList.remove('hidden');
+    el('localLabel').textContent = myName + ' (vous)';
+    if (!SpeechRecognitionAPI) el('typeFallback').classList.remove('hidden');
+  }
+
+  // ============================================================== //
+  // Reconnaissance vocale (ASR) — Web Speech API
+  // ============================================================== //
+  function startRecognition() {
+    if (!SpeechRecognitionAPI || recognitionActive) return;
+    recognition = new SpeechRecognitionAPI();
+    recognition.lang = BCP47[mySourceLang] || 'en-US';
+    recognition.continuous = true;
+    recognition.interimResults = false;
+
+    recognition.onresult = async (event) => {
+      const lastResult = event.results[event.results.length - 1];
+      if (!lastResult.isFinal) return;
+      const transcript = lastResult[0].transcript.trim();
+      if (!transcript) return;
+      sendTranslatedText(transcript);
+    };
+
+    recognition.onerror = (event) => {
+      console.warn('Erreur reconnaissance vocale:', event.error);
+    };
+
+    recognition.onend = () => {
+      // Redémarrage automatique tant que l'appel est actif (l'API s'arrête seule après un silence)
+      if (recognitionActive) recognition.start();
+    };
+
+    recognitionActive = true;
+    recognition.start();
+  }
+
+  function stopRecognition() {
+    recognitionActive = false;
+    if (recognition) recognition.stop();
+  }
+
+  // ============================================================== //
+  // Envoi d'un texte (parlé ou tapé) : traduction + transmission au pair
+  // ============================================================== //
+  async function sendTranslatedText(text) {
+    if (!text || !peerTargetLang || !dataConn || !dataConn.open) return;
+    try {
+      const translated = await translateText(text, mySourceLang, peerTargetLang);
+      dataConn.send({ type: 'speech', text: translated, original: text });
+    } catch (err) {
+      console.error('Erreur de traduction:', err);
+    }
+  }
+
+  el('typeSendBtn').addEventListener('click', sendTypedMessage);
+  el('typeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendTypedMessage(); });
+
+  function sendTypedMessage() {
+    const input = el('typeInput');
+    const text = input.value.trim();
+    if (!text) return;
+    sendTranslatedText(text);
+    input.value = '';
+  }
+
+  // ============================================================== //
+  // Traduction texte (API publique gratuite MyMemory, sans clé)
+  // ============================================================== //
+  async function translateText(text, sourceLang, targetLang) {
+    if (sourceLang === targetLang) return text;
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${sourceLang}|${targetLang}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Échec de la requête de traduction');
+    const data = await res.json();
+    const translated = data && data.responseData && data.responseData.translatedText;
+    if (!translated) return text;
+    // L'API gratuite renvoie un texte d'avertissement (pas une erreur HTTP) quand le
+    // quota quotidien anonyme est dépassé : on le détecte pour éviter de l'envoyer à l'autre personne.
+    if (translated.toUpperCase().includes('MYMEMORY WARNING') || data.responseStatus !== 200) {
+      console.warn('Traduction indisponible (quota API atteint ou erreur) :', translated);
+      return text;
+    }
+    return translated;
+  }
+
+  // ============================================================== //
+  // Synthèse vocale (TTS) — Web Speech API
+  // ============================================================== //
+  function speakText(text, lang) {
+    if (!window.speechSynthesis) return;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = BCP47[lang] || 'en-US';
+    const match = cachedVoices.find(v => v.lang === utterance.lang) || cachedVoices.find(v => v.lang.startsWith(lang));
+    if (match) utterance.voice = match;
+    window.speechSynthesis.speak(utterance);
+  }
+
+  // ============================================================== //
+  // Contrôles utilisateur
+  // ============================================================== //
+  el('toggleMic').addEventListener('click', () => {
+    micEnabled = !micEnabled;
+    localStream.getAudioTracks().forEach(t => (t.enabled = micEnabled));
+    el('toggleMic').classList.toggle('off', !micEnabled);
+  });
+
+  el('toggleCam').addEventListener('click', () => {
+    camEnabled = !camEnabled;
+    localStream.getVideoTracks().forEach(t => (t.enabled = camEnabled));
+    el('toggleCam').classList.toggle('off', !camEnabled);
+  });
+
+  el('toggleTranslation').addEventListener('click', () => {
+    translationEnabled = !translationEnabled;
+    el('toggleTranslation').classList.toggle('active', translationEnabled);
+    const remoteVideo = el('remoteVideo');
+    remoteVideo.volume = translationEnabled ? 0.05 : 1;
+    if (!translationEnabled) window.speechSynthesis.cancel();
+  });
+
+  el('leaveBtn').addEventListener('click', () => {
+    stopRecognition();
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    if (mediaCall) mediaCall.close();
+    if (dataConn) dataConn.close();
+    if (peer) peer.destroy();
+    if (localStream) localStream.getTracks().forEach(t => t.stop());
+    window.location.reload();
+  });
+
+  window.addEventListener('beforeunload', () => {
+    stopRecognition();
+    if (peer) peer.destroy();
+  });
+  </script>
+</body>
+</html>
